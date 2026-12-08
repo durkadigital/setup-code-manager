@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { availableRooms, filterRecords, recordRooms, recordFloors, recordLabels, availableFloors, availableLabels, groupRecordsByRoom } from '../custom_components/setup_code_manager/www/filters.js';
+import { availableRooms, filterInventory, filterRecords, recordRooms, recordFloors, recordLabels, availableFloors, availableLabels, groupRecordsByRoom } from '../custom_components/setup_code_manager/www/filters.js';
 
 // All credentials below are synthetic, with no connection to a real device.
 const MATTER = 'MT:Y.K9042C00KA0648G00';
@@ -207,6 +207,26 @@ test('has-code status requires a stored code of the selected protocol, never onl
   assert.deepEqual(ids(records, { protocol: 'matter', codeStatus: 'has' }), ['both', 'matter']);
   assert.deepEqual(ids(records, { protocol: 'homekit', codeStatus: 'has' }), ['both', 'homekit']);
   assert.deepEqual(ids(records, { codeStatus: 'has' }), ['both', 'homekit', 'matter']);
+});
+
+test('the shortcut counts devices matching the missing filter independently of the displayed code status', () => {
+  const records = [
+    record('missing', {location:'Hall'}),
+    record('other-code', {location:'Hall', codes:[{protocol:'homekit',stored:true}]}),
+    record('two-codes', {location:'Hall', codes:[{protocol:'matter',stored:true}, code('homekit','00123456')]}),
+    record('linked', {location:'Hall', links:[{active:true}]}),
+    record('archive', {location:'Hall', archived:true}),
+    record('other-room', {location:'Office'}),
+  ];
+  const scope = {tab:'unlinked',room:'room:Hall',protocol:'matter',query:'Synthetic'};
+  for (const [codeStatus, expected] of [['all',['two-codes']], ['has',['two-codes']], ['missing',['missing','other-code']]]) {
+    const {rows, missingCount} = filterInventory(records,{...scope,codeStatus});
+    assert.deepEqual(rows.map(item => item.id),expected);
+    assert.equal(missingCount,2);
+  }
+  assert.equal(filterInventory(records,{...scope,protocol:''}).missingCount,1);
+  assert.equal(filterInventory(records,{...scope,query:'not in the inventory'}).missingCount,0);
+  assert.equal(filterInventory(records,{...scope,tab:'archive'}).missingCount,1);
 });
 
 test('all filters combine, and clearing them restores the tab results without changing records', () => {

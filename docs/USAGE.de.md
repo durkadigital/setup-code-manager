@@ -33,6 +33,12 @@ Notizen, Codebeschreibungen, QR-Inhalte und manuelle Codes. Dazu gehört der aus
 Matter-QRs berechnete Zahlencode. Bei numerischen Codes sind Leerzeichen und
 Bindestriche optional; führende Nullen bleiben erhalten.
 
+Ab **0.2.0b2** zeigt **Code fehlt** neben **Gerät erfassen**, wie viele Geräte im aktuellen Reiter
+noch einen passenden Code brauchen. Tippe auf den Schalter, um diese Geräte zu
+sehen. Ein weiterer Tipp zeigt wieder alle Codestatus. Unter **Nicht verknüpft**
+zählt der Schalter nur unverknüpfte Geräte. Suche, Raum und weitere Filter
+gelten dabei weiter. Die Auswahl entspricht **Filter → Codestatus**.
+
 **Filter** öffnet die Auswahl für Raum, Protokoll und Codestatus. Die Liste reagiert
 sofort. Die Zahl am Button zählt aktive Filterbedingungen, nicht den Suchtext.
 Raum- oder Etagenauswahl öffnen sich erst beim Antippen des jeweiligen Felds.

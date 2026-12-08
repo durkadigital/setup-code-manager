@@ -1,6 +1,9 @@
 /** Interface copy; HA language selects German, all other locales use English. */
 const messages = {
   moreFilters: ['Weitere Filter & Gruppierung', 'More filters & grouping'],
+  missingDeviceCount: ['Geräte ohne passenden Code in dieser Ansicht ({count})', 'Devices missing a matching code in this view ({count})'],
+  missingCountUnknown: ['Anzahl derzeit unbekannt', 'Count currently unavailable'],
+  noMissingCodes: ['Hier fehlen keine Codes.', 'No codes are missing in this view.'],
   filters: ['Filter', 'Filters'], done: ['Fertig', 'Done'], activeFilters: ['Aktive Filter', 'Active filters'], removeFilter: ['Filter entfernen: {name}', 'Remove filter: {name}'],
   sortBy: ['Sortieren', 'Sort by'], 'sort_name-asc': ['Name A–Z', 'Name A–Z'], 'sort_name-desc': ['Name Z–A', 'Name Z–A'], sort_room: ['Raum', 'Room'], 'sort_updated-desc': ['Zuletzt geändert', 'Recently updated'], 'sort_missing-first': ['Fehlende Codes zuerst', 'Missing codes first'],
   multipleRooms: ['Mehrere Räume: {rooms}', 'Multiple rooms: {rooms}'],

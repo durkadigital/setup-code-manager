@@ -10,7 +10,7 @@ const activeLinks = record => links(record).filter(link => link.active !== false
 const codes = record => list(record?.codes).filter(code => code && typeof code === 'object');
 const storedCodes = record => codes(record).filter(code => code.stored === true || text(code.value).trim());
 const isLinked = record => typeof record?.linked === 'boolean' ? record.linked : links(record).some(link => link.active !== false);
-const hasCode = (record, protocol) => storedCodes(record).some(code => !protocol || code.protocol === protocol);
+export const hasCode = (record, protocol) => storedCodes(record).some(code => !protocol || code.protocol === protocol);
 const displayProtocols = record => [...new Set([
   ...list(record?.protocols), ...storedCodes(record).map(code => code.protocol),
 ])].filter(protocol => Object.hasOwn(protocolNames, protocol));
@@ -127,24 +127,32 @@ function compareRecords(a, b, sort, protocol, language) {
   return primary || byName(a, b, language);
 }
 
-export function filterRecords(records, { tab = 'all', query = '', protocol = '', codeStatus = 'all', room = '', floor = '', label = '', sort = 'name-asc' } = {}, language = 'en') {
+export function filterInventory(records, { tab = 'all', query = '', protocol = '', codeStatus = 'all', room = '', floor = '', label = '', sort = 'name-asc' } = {}, language = 'en') {
   const normalizedQuery = text(query).trim().toLocaleLowerCase();
   const numericQuery = numericCode(normalizedQuery);
-  return list(records).filter(record => {
+  let missingCount = 0;
+  const rows = list(records).filter(record => {
     if (!record || typeof record !== 'object') return false;
     if (tab === 'archive' ? !record.archived : record.archived) return false;
     if (tab === 'linked' && !isLinked(record)) return false;
     if (tab === 'unlinked' && isLinked(record)) return false;
-    if (codeStatus === 'missing') {
-      if (hasCode(record, protocol)) return false;
-    } else if (codeStatus === 'has') {
-      if (!hasCode(record, protocol)) return false;
-    } else if (protocol && !displayProtocols(record).includes(protocol)) return false;
     const rooms = recordRooms(record);
     if (room === 'unassigned' && rooms.length) return false;
     if (room.startsWith('room:') && !rooms.includes(room.slice(5))) return false;
     if (!matchesMetadata(recordFloors(record), text(floor), 'floor:')) return false;
     if (!matchesMetadata(recordLabels(record), text(label), 'label:')) return false;
-    return !normalizedQuery || matchesQuery(record, normalizedQuery, numericQuery);
+    if (normalizedQuery && !matchesQuery(record, normalizedQuery, numericQuery)) return false;
+
+    // The badge previews the missing filter, even when another code status is selected.
+    const stored = hasCode(record, protocol);
+    if (!stored) missingCount++;
+    if (codeStatus === 'missing') return !stored;
+    if (codeStatus === 'has') return stored;
+    return !protocol || displayProtocols(record).includes(protocol);
   }).sort((a, b) => compareRecords(a, b, sort, protocol, language));
+  return { rows, missingCount };
+}
+
+export function filterRecords(records, settings, language) {
+  return filterInventory(records, settings, language).rows;
 }

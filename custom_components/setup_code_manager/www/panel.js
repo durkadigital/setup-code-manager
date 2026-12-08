@@ -4,7 +4,7 @@ import { icon, deviceIcon } from './icons.js';
 import { startScanner, scanImage } from './scanner.js';
 import { readPrintedMatter, formatManual } from './ocr.js';
 import { runBackup } from './backup.js';
-import { filterRecords, availableRooms, availableFloors, availableLabels, groupRecordsByRoom, SORTS } from './filters.js';
+import { filterInventory, hasCode, availableRooms, availableFloors, availableLabels, groupRecordsByRoom, SORTS } from './filters.js';
 import { sanitizeViewSettings, preferenceKey, loadViewPreferences, normalizeViewPreferences, mergeLocalViews, MAX_SAVED_VIEWS } from './preferences.js';
 import { downloadPDF, MAX_PDF_RECORDS } from './pdf.js';
 import './qr.js';
@@ -17,7 +17,6 @@ const clone = value => JSON.parse(JSON.stringify(value));
 const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const isLinked = record => record.linked ?? (record.links || []).some(link => link.active !== false);
 const recordCodes = record => (record.codes || []).filter(code => code.stored === true || code.value?.trim());
-const hasCode = (record, protocol) => recordCodes(record).some(code => !protocol || code.protocol === protocol);
 const displayProtocols = record => [...new Set([...(record.protocols || []), ...recordCodes(record).map(code => code.protocol)])].filter(p => PROTOCOLS.includes(p));
 const protocolFrom = value => value.startsWith('MT:') ? 'matter' : value.startsWith('X-HM://') ? 'homekit' : /^90\d{30,}$/.test(value) ? 'zwave' : null;
 const blankRecord = () => ({ name:'', location:'', manufacturer:'', model:'', serial_number:'', notes:'', archived:false, codes:[], links:[] });
@@ -331,13 +330,26 @@ class SetupCodeManagerPanel extends HTMLElement {
       if (current()) { this._searchPending = false; this._renderMain(); }
     },160);
   }
-  _filteredDevices(settings) {
+  _filteredInventory(settings = this._viewSettings()) {
     const query = this._query.trim();
     const devices = this._summaries && query ? this._devices.filter(record => this._searchTerm === query && this._searchIds?.has(record.id)) : this._devices;
-    return filterRecords(devices,{...settings,query:this._summaries ? '' : query},this._hass?.language);
+    return filterInventory(devices,{...settings,query:this._summaries ? '' : query},this._hass?.language);
   }
   _visibleDevices() {
-    return this._filteredDevices(this._viewSettings());
+    return this._filteredInventory().rows;
+  }
+  _renderMissingToggle(missingCount) {
+    if (this._hass?.user?.is_admin === false) return '';
+    const pending = this._loading || (this._query.trim() && this._searchPending);
+    const unavailable = this._loadError || (this._query.trim() && this._searchError);
+    const known = !pending && !unavailable;
+    const count = known ? missingCount : pending ? '…' : '—';
+    const label = esc(this._t('missingOnly'));
+    const description = known ? this._t('missingDeviceCount',{count}) : this._t('missingCountUnknown');
+    return `<button type="button" class="button missing-toggle" data-action="toggle-missing" data-focus="toggle-missing"
+      aria-pressed="${this._codeStatusFilter === 'missing'}" aria-controls="inventory-results" aria-label="${label}" aria-describedby="missing-count-description"
+      data-has-missing="${known && missingCount > 0}">${icon('filter')}${label}<span class="count" aria-hidden="true">${count}</span></button>
+      <span id="missing-count-description" hidden>${esc(description)}</span>`;
   }
   _structuredFilters() {
     const t = this._t;
@@ -399,11 +411,13 @@ class SetupCodeManagerPanel extends HTMLElement {
       <div id="list-action-summary" class="list-actions"><span class="filter-count" role="status" aria-live="polite">${esc(t('filteredCount',{count,total}))}</span><div>${this._hasFilters() ? this._button('reset-filters',t('resetFilters'),'','text') : ''}${this._button('toggle-selection',t(this._selecting ? 'finishSelection' : 'selectRecords'),'','text')}</div></div>
     </div>`;
   }
-  _syncFilterControls() {
+  _syncFilterControls(desired) {
     const root = this.shadowRoot.getElementById('inventory-filters');
     if (!root) return;
-    const desired = document.createElement('div');
-    desired.innerHTML = this._renderFilters(this._visibleDevices().length, this._devices.filter(record => this._tab === 'archive' ? record.archived : !record.archived && (this._tab === 'all' || (this._tab === 'linked') === isLinked(record))).length);
+    if (!desired) {
+      desired = document.createElement('div');
+      desired.innerHTML = this._renderFilters(this._visibleDevices().length, this._devices.filter(record => this._tab === 'archive' ? record.archived : !record.archived && (this._tab === 'all' || (this._tab === 'linked') === isLinked(record))).length);
+    }
     root.querySelector('#filter-panel').setAttribute('aria-label',this._t('filters'));
     const quickView = root.querySelector('.quick-view');
     if (quickView) quickView.hidden = !this._savedViews.length;
@@ -493,6 +507,11 @@ class SetupCodeManagerPanel extends HTMLElement {
     this._query = ''; this._protocol = ''; this._codeStatusFilter = 'all'; this._room = ''; this._floor = ''; this._label = ''; this._activeViewId = ''; this._viewName = '';
     this._selection.clear(); this._renderMain(); this.shadowRoot.querySelector('[data-field="search"]')?.focus({preventScroll:true});
   }
+  _setListFilter(field,value) {
+    this[field] = value;
+    if (field !== '_sort' && field !== '_group') this._selection.clear();
+    this._renderMain();
+  }
   _renderListRow(record,selected) {
     const t = this._t;
     const action = this._selecting ? 'toggle-record' : 'select';
@@ -575,17 +594,19 @@ class SetupCodeManagerPanel extends HTMLElement {
     const counts = { all:active.length, linked:active.filter(isLinked).length, unlinked:active.filter(record => !isLinked(record)).length, archive:this._devices.filter(record => record.archived).length };
     const selected = this._devices.find(record => record.id === this._selectedId);
     if (this._renderedSelectedId && this._renderedSelectedId !== selected?.id) this._maskDetails();
-    const rows = this._visibleDevices();
+    const {rows, missingCount} = this._filteredInventory();
     let content;
     if (this._hass?.user?.is_admin === false) content = this._notice(t('accessDenied'), 'error');
     else if (this._searchError && this._query.trim()) content = this._notice(t('loadFailed'),'error',this._button('retry-search',t('retry'),'refresh','text'));
     else if (this._loading || this._searchPending && this._query.trim()) content = `<div class="loading" role="status"><span class="spinner"></span>${esc(t('loading'))}</div>`;
-    else if (!rows.length) {
+    else if (!rows.length && this._codeStatusFilter === 'missing' && !this._query.trim() && !this._loadError) {
+      content = `<div class="empty">${icon('check')}<h2>${esc(t('noMissingCodes'))}</h2></div>`;
+    } else if (!rows.length) {
       const filtered = this._hasFilters();
       const title = filtered ? 'noResults' : this._tab === 'archive' ? 'emptyArchive' : this._tab === 'linked' ? 'emptyLinked' : this._tab === 'unlinked' && this._devices.length ? 'emptyUnlinked' : 'emptyTitle';
       content = `<div class="empty">${icon(this._tab === 'archive' ? 'archive' : 'key')}<h2>${esc(t(title))}</h2><p>${esc(t(filtered ? 'noResultsBody' : this._tab === 'archive' ? 'emptyArchiveBody' : 'emptyBody'))}</p>${filtered ? '' : this._button('add',t('add'),'plus','primary')}</div>`;
     } else content = this._renderDeviceTable(rows,selected);
-    const markup = `<div class="app"><div id="inventory-workspace" class="workspace ${selected ? 'has-details' : ''}"><main class="main"><header id="inventory-header" class="topbar"><button type="button" class="icon-button menu-button" data-action="ha-menu" aria-label="${esc(t('menu'))}">${icon('menu')}</button><h1>Setup Code Manager</h1><span class="refresh-action">${this._iconButton('refresh', t('refresh'), 'refresh')}</span><span class="mobile-toolbar">${this._iconButton('menu', t('menu'), 'more')}</span></header><div id="inventory-toolbar" class="toolbar">${this._button('add',t('add'),'plus','primary')}${this._button('import',t('import'),'download','secondary-action')}${this._button('export',t('export'),'upload','secondary-action')}${this._button('capture-start',t('captureAction'),'camera','secondary-action')}</div><nav id="inventory-tabs" class="tabs" aria-label="${esc(t('device'))}">${['all','linked','unlinked','archive'].map(tab => `<button type="button" class="tab ${this._tab === tab ? 'active' : ''}" data-action="tab" data-tab="${tab}" aria-pressed="${this._tab === tab}">${esc(t(tab))}<span class="count">${counts[tab]}</span></button>`).join('')}</nav><p id="inventory-caption" class="caption" data-archive="${this._tab === 'archive'}">${esc(t(this._tab === 'archive' ? 'archiveHint' : 'activeHint'))}</p>${this._renderFilters(rows.length, counts[this._tab])}<div id="inventory-error">${this._loadError ? this._notice(this._loadError, 'error', `<div>${this._button('refresh',t('retry'),'refresh','text')}</div>`) : ''}</div><div id="inventory-selection">${this._renderSelectionBar(rows)}</div><div id="inventory-results">${content}</div></main>${selected ? this._renderDetails(selected) : '<aside id="inventory-details" class="details" hidden></aside>'}</div></div>`;
+    const markup = `<div class="app"><div id="inventory-workspace" class="workspace ${selected ? 'has-details' : ''}"><main class="main"><header id="inventory-header" class="topbar"><button type="button" class="icon-button menu-button" data-action="ha-menu" aria-label="${esc(t('menu'))}">${icon('menu')}</button><h1>Setup Code Manager</h1><span class="refresh-action">${this._iconButton('refresh', t('refresh'), 'refresh')}</span><span class="mobile-toolbar">${this._iconButton('menu', t('menu'), 'more')}</span></header><div id="inventory-toolbar" class="toolbar">${this._button('add',t('add'),'plus','primary')}${this._button('import',t('import'),'download','secondary-action')}${this._button('export',t('export'),'upload','secondary-action')}${this._button('capture-start',t('captureAction'),'camera','secondary-action')}${this._renderMissingToggle(missingCount)}</div><nav id="inventory-tabs" class="tabs" aria-label="${esc(t('device'))}">${['all','linked','unlinked','archive'].map(tab => `<button type="button" class="tab ${this._tab === tab ? 'active' : ''}" data-action="tab" data-tab="${tab}" aria-pressed="${this._tab === tab}">${esc(t(tab))}<span class="count">${counts[tab]}</span></button>`).join('')}</nav><p id="inventory-caption" class="caption" data-archive="${this._tab === 'archive'}">${esc(t(this._tab === 'archive' ? 'archiveHint' : 'activeHint'))}</p>${this._renderFilters(rows.length, counts[this._tab])}<div id="inventory-error">${this._loadError ? this._notice(this._loadError, 'error', `<div>${this._button('refresh',t('retry'),'refresh','text')}</div>`) : ''}</div><div id="inventory-selection">${this._renderSelectionBar(rows)}</div><div id="inventory-results">${content}</div></main>${selected ? this._renderDetails(selected) : '<aside id="inventory-details" class="details" hidden></aside>'}</div></div>`;
     const incremental = !!this.shadowRoot.getElementById('inventory-results');
     if (incremental) {
       const update = (id,html) => { this.shadowRoot.getElementById(id).innerHTML = html; };
@@ -599,7 +620,7 @@ class SetupCodeManagerPanel extends HTMLElement {
       const nextDetail = desired.querySelector('#inventory-details');
       detail.hidden = !selected; detail.innerHTML = nextDetail.innerHTML;
       if (selected) detail.setAttribute('aria-label',selected.name); else detail.removeAttribute('aria-label');
-      this._syncFilterControls();
+      this._syncFilterControls(desired.querySelector('#inventory-filters'));
     } else this.shadowRoot.getElementById('app').innerHTML = markup;
     this._renderedListKey = listKey;
     const main = this.shadowRoot.querySelector('.main');
@@ -619,7 +640,8 @@ class SetupCodeManagerPanel extends HTMLElement {
     if (!id) return;
     this._selectedId = null; this._maskDetails(); this._renderMain();
     const row = [...this.shadowRoot.querySelectorAll('.row-open')].find(element => element.dataset.id === id);
-    (row || this.shadowRoot.querySelector('[data-field="search"]'))?.focus();
+    const fallback = this._codeStatusFilter === 'missing' ? '[data-action="toggle-missing"]' : '[data-field="search"]';
+    (row || this.shadowRoot.querySelector(fallback))?.focus();
   }
   _renderDetails(record) {
     const t = this._t;
@@ -1277,7 +1299,7 @@ class SetupCodeManagerPanel extends HTMLElement {
     }
   }
   _captureCandidates(protocol) {
-    return this._filteredDevices({...this._viewSettings(),protocol:'',codeStatus:'all'}).filter(record => !record.archived && !hasCode(record,protocol));
+    return this._filteredInventory({...this._viewSettings(),protocol:'',codeStatus:'all'}).rows.filter(record => !record.archived && !hasCode(record,protocol));
   }
   _renderCaptureSetup() {
     const t = this._t, count = this._captureCandidates(this._captureProtocol).length;
@@ -1433,7 +1455,7 @@ class SetupCodeManagerPanel extends HTMLElement {
   _onChange(event) {
     const el = event.target; const field = el.dataset.field;
     const filters = {'protocol-filter':'_protocol','code-status-filter':'_codeStatusFilter','room-filter':'_room','floor-filter':'_floor','label-filter':'_label','sort-filter':'_sort','group-filter':'_group'};
-    if (filters[field]) { this[filters[field]] = el.value; if (!['sort-filter','group-filter'].includes(field)) this._selection.clear(); this._renderMain(); }
+    if (filters[field]) this._setListFilter(filters[field],el.value);
     else if (field === 'saved-view' || field === 'quick-view') this._applyView(el.value);
     else if (field === 'record-selection') { el.checked ? this._selection.add(el.dataset.id) : this._selection.delete(el.dataset.id); this._renderMain(); }
     else if (field === 'export-scope') { this._exportScope = el.value; this._renderModal(); }
@@ -1466,6 +1488,7 @@ class SetupCodeManagerPanel extends HTMLElement {
       else if (action === 'refresh') await this._refresh();
       else if (action === 'refresh-menu') { this._closeModal(true); await this._refresh(); }
       else if (action === 'tab') { this._closeFilters(); this._tab = button.dataset.tab; this._selectedId = null; this._selection.clear(); this._activeViewId = ''; this._renderMain(); }
+      else if (action === 'toggle-missing') this._setListFilter('_codeStatusFilter',this._codeStatusFilter === 'missing' ? 'all' : 'missing');
       else if (action === 'toggle-filters') { if (this._filtersOpen) this._closeFilters(true); else { this._filtersOpen = true; this.shadowRoot.querySelector('[data-action="toggle-filters"]')?.setAttribute('aria-expanded','true'); this._setupFilterPanel(); } }
       else if (action === 'close-filters') this._closeFilters(true);
       else if (action === 'reset-filters') this._resetFilters();

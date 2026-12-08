@@ -8,7 +8,7 @@ Dein Inventar bleibt lokal in Home Assistant und auch ohne Geräteverknüpfung e
 
 [Installation](docs/INSTALLATION.de.md) ·
 [Version 0.1.0](https://github.com/durkadigital/setup-code-manager/releases/tag/0.1.0) ·
-[Beta 0.2.0b1](https://github.com/durkadigital/setup-code-manager/releases/tag/0.2.0b1) ·
+[Beta 0.2.0b2](https://github.com/durkadigital/setup-code-manager/releases/tag/0.2.0b2) ·
 [Sicherung](docs/BACKUP.de.md) ·
 [English](#english)
 
@@ -55,14 +55,13 @@ zeigt das neue Dropdown mit Beispieldaten.
 Die Oberfläche ist auf Deutsch und Englisch verfügbar. Der Zugriff auf das Panel
 und seine Daten ist auf Home-Assistant-Administratoren beschränkt.
 
-## Neu in Beta 0.2.0b1
+## Neu in Beta 0.2.0b2
 
-Die Beta ergänzt **Code fehlt** als direkten Einstieg und bietet die
-gespeicherten Ansichten in der kompakten Übersicht an. Gedruckte Matter-Ziffern
-lassen sich aus einem Foto übernehmen. Die Suche läuft in Home Assistant,
-Codes werden gezielt angefordert. Für das Inventar gibt es zusätzlich einen
-passphraseschützten SCMB-Export mit Änderungsvorschau beim Wiederherstellen.
-[Bedienung](docs/USAGE.de.md) · [Backup und Wiederherstellung](docs/BACKUP.de.md)
+Oben in der Übersicht zeigt **Code fehlt**, wie vielen Geräten im aktuellen
+Reiter ein Code fehlt. Öffne zum Beispiel **Nicht verknüpft** und tippe auf den
+Schalter, um die betroffenen Geräte zu sehen. Suche, Raum und Protokoll gelten
+weiter. Sobald du einen Code speicherst, aktualisieren sich Liste und Zähler.
+[Versionshinweise](docs/releases/0.2.0b2.md)
 
 ## Installation
 
@@ -75,7 +74,7 @@ Version. Der Marketplace bietet die Integration über ihren Repository-Link an.
 2. `https://github.com/durkadigital/setup-code-manager` hinzufügen und GitHub verbinden,
    wenn Home Assistant dazu auffordert.
 3. In den Repository-Details **0.1.0** auswählen. Zum Testen der Beta die
-   Vorabversionen einblenden und **0.2.0b1** wählen.
+   Vorabversionen einblenden und **0.2.0b2** wählen.
 4. Installieren und den Einrichtungsdialog abschließen. Bei einem Update den
    angeforderten Home-Assistant-Neustart ausführen.
 5. **Setup Code Manager** in der Seitenleiste öffnen.
@@ -136,7 +135,9 @@ It provides a separate device inventory, local QR scanning from a camera or phot
 manual code entry, search, archive, notes and JSON/CSV import with a preview.
 Saved Matter QR codes also provide the derived manual setup code. Search includes
 notes, QR payloads and manual codes, with spaces and hyphens ignored for numeric
-codes. Combine room, protocol and code-status filters, including missing codes.
+codes. In beta **0.2.0b2**, the **Missing code** button counts devices missing a
+code in the current tab. Select it to show those devices. The count follows
+your search and filters and updates when you save a code.
 
 Open **Filters** to combine room, protocol, code status, HA floor and direct device
 labels. Sort the list, group it by room and save up to 20 views in Home Assistant
@@ -159,7 +160,7 @@ administrator account.
 **Install version 0.1.0:** In **HA 2026.11+**, open **Settings →
 Marketplace → Add from link**, add
 `https://github.com/durkadigital/setup-code-manager`, connect GitHub when prompted,
-and select **0.1.0** in the repository details. To test **0.2.0b1**, show
+and select **0.1.0** in the repository details. To test **0.2.0b2**, show
 prereleases and select that version. Install
 and complete setup; restart HA when requested after an update. The project is
 currently available as a custom repository and is not listed in the general catalog.
@@ -171,7 +172,7 @@ restart and add the integration under **Settings → Devices & services**.
 Back up HA before testing.
 
 **Privacy and limits:** Decoding runs locally, and images are neither uploaded
-nor stored. Live video needs HTTPS and camera permission. In beta **0.2.0b1**,
+nor stored. Live video needs HTTPS and camera permission. Since beta **0.2.0b1**,
 photos can also provide printed Matter digits for you to confirm. Each device can
 hold one code per protocol. JSON, CSV and PDF contain readable codes. The beta
 also supports passphrase-encrypted inventory backups. The inventory has no additional

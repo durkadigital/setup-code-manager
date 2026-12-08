@@ -10,6 +10,12 @@ und eine lokale Vorschau sind inzwischen umgesetzt; den aktuellen Produktstand
 beschreibt die [README](../../README.md). Aktuelle Screenshots mit Beispieldaten
 liegen unter [docs/screenshots](../screenshots/).
 
+## Schalter „Code fehlt“ (8. Dezember 2026)
+
+Variante B ist die Vorlage für die obere Leiste. Der Schalter
+steht neben „Gerät erfassen“ und zeigt die Anzahl der Geräte ohne passenden
+Code im aktuellen Reiter. [Ausgewählter iPhone-Entwurf](code-fehlt-variante-b.png)
+
 ## Ansichten
 
 1. [Geräteübersicht mit geöffneten Details](overview-v1.png)

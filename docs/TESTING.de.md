@@ -12,6 +12,20 @@ reales QR-Foto lokal und die Fotoaufnahme auf dem Ziel-iPhone geprüft.
 Private Fotos und Codeinhalte werden nicht im Repository dokumentiert.
 Die vollständige praktische Abnahme steht aus.
 
+## Beta 0.2.0b2 am 8. Dezember 2026
+
+Im iPhone-17-Simulator mit Safari und in macOS-WebKit zeigte **Code fehlt**
+für acht aktive Beispielgeräte drei offene Codes. Unter **Nicht verknüpft**
+blieb ein Treffer. Nach dem Speichern seines Codes fiel der Zähler auf null.
+Beim Schließen der Details erhielt der Schalter den Fokus. Chromium deckte
+zusätzlich Suche, Raumfilter, Archiv, gespeicherte Ansichten und 320 Pixel
+Breite mit zweistelligen Reiterzählern ab.
+
+Für den Release-Stand bestanden 279 JavaScript- und 534 Python-Tests sowie
+die Ruff-Prüfungen. Der isolierte Lauf mit Home Assistant Core 2026.11.0
+bestand alle 20 Prüfungen. Die Prüfung dieses Schalters auf einem physischen
+iPhone steht aus.
+
 ## Beta 0.2.0b1 am 27. November 2026
 
 534 Python-Tests und 276 JavaScript-Tests bestanden. Ruff bestätigte die Code-

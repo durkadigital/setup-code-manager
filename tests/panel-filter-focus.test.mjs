@@ -111,6 +111,66 @@ function fixture({desktop=false}={}) {
 }
 const control = (panel,field) => panel.shadowRoot.querySelector(`[data-field="${field}"]`);
 const renderedRecords = panel => panel.shadowRoot.querySelectorAll('.row-open').map(row => row.dataset.id);
+const missingToggle = panel => panel.shadowRoot.querySelector('[data-action="toggle-missing"]');
+
+test('the toolbar shortcut and menu share one code status across tabs and refreshes', async () => {
+  const {panel} = fixture();
+  panel._devices.push({...panel._devices[1],id:'stored',codes:[{protocol:'matter',stored:true}]});
+  panel._devices.push({...panel._devices[1],id:'archive',archived:true});
+  panel._renderMain();
+  const count = () => missingToggle(panel).querySelector('.count').textContent;
+  assert.equal(count(),'2');
+  panel._selection.add('stored');
+  missingToggle(panel).focus();
+  await panel._onClick({target:missingToggle(panel)});
+  assert.equal(panel.shadowRoot.activeElement,missingToggle(panel));
+  assert.equal(panel._selection.size,0);
+  assert.equal(control(panel,'code-status-filter').value,'missing');
+  assert.deepEqual(renderedRecords(panel),['a','b']);
+
+  await panel._onClick({target:panel.shadowRoot.querySelector('[data-tab="unlinked"]')});
+  assert.equal(count(),'1');
+  assert.deepEqual(renderedRecords(panel),['b']);
+  const status = control(panel,'code-status-filter');
+  status.value = 'has';
+  panel._onChange({target:status});
+  assert.equal(missingToggle(panel).getAttribute('aria-pressed'),'false');
+  assert.equal(count(),'1');
+  assert.deepEqual(renderedRecords(panel),['stored']);
+  await panel._onClick({target:missingToggle(panel)});
+  panel._devices[1].codes = [{protocol:'matter',stored:true}];
+  panel._renderMain();
+  assert.equal(count(),'0');
+  assert.equal(missingToggle(panel).getAttribute('aria-pressed'),'true');
+  assert.equal(panel.shadowRoot.querySelector('.empty h2').textContent,'No codes are missing in this view.');
+  panel._selectedId = 'b';
+  panel._closeDetails();
+  assert.equal(panel.shadowRoot.activeElement,missingToggle(panel));
+  await panel._onClick({target:missingToggle(panel)});
+  assert.equal(control(panel,'code-status-filter').value,'all');
+  assert.deepEqual(renderedRecords(panel),['b','stored']);
+});
+
+test('pending and failed searches do not report a misleading zero and counts use the returned record IDs', () => {
+  const {panel} = fixture();
+  panel._summaries = true;
+  panel._query = 'synthetic label';
+  panel._searchPending = true;
+  panel._renderMain();
+  const badge = () => missingToggle(panel).querySelector('.count').textContent;
+  assert.equal(badge(),'…');
+  panel._searchPending = false;
+  panel._searchError = true;
+  panel._renderMain();
+  assert.equal(badge(),'—');
+  panel._searchError = false;
+  panel._searchTerm = panel._query;
+  panel._searchIds = new Set(['b']);
+  panel._renderMain();
+  assert.equal(badge(),'1');
+  assert.deepEqual(renderedRecords(panel),['b']);
+});
+
 async function openFilters(panel) {
   const trigger = panel.shadowRoot.querySelector('[data-action="toggle-filters"]');
   trigger.focus();

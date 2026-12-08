@@ -15,7 +15,7 @@ praktische Grenzen stehen in der [README](README.md).
 | Speicherdatei | `.storage/setup_code_manager` im HA-Konfigurationsordner |
 | Kontoeinstellungen | `.storage/setup_code_manager_preferences` im HA-Konfigurationsordner |
 | Aktuelle reguläre Version | `0.1.0` |
-| Aktuelle Beta | `0.2.0b1` |
+| Aktuelle Beta | `0.2.0b2` |
 | Mindestversion | Home Assistant `2026.11.0` |
 
 Grundlage ist [PhantomPhoton/Setup-Codes](https://github.com/PhantomPhoton/Setup-Codes),
@@ -25,6 +25,10 @@ eigene API-, Panel- und Speicherkennungen. Details zu Herkunft und Drittanbieter
 Lizenzen stehen in [PROVENANCE.md](docs/PROVENANCE.md).
 
 ## Stand und Verteilung
+
+**0.2.0b2** zeigt in jedem Reiter die Zahl der Geräte ohne passenden Code.
+Der Schalter **Code fehlt** filtert die Liste und aktualisiert sich beim
+Speichern. [Versionshinweise](docs/releases/0.2.0b2.md)
 
 **0.2.0b1** ergänzt die kompakte mobile Übersicht, den direkten Einstieg über
 „Code fehlt“ und die Fokusrückgabe beim Schließen. Fotos können gedruckte
